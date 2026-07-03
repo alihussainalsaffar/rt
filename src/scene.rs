@@ -67,7 +67,7 @@ impl Scene {
         };
 
         // Ambient term so shadowed areas are not pitch black.
-        let mut brightness = self.ambient;
+        let mut illumination = Color::new(1.0, 1.0, 1.0) * self.ambient;
 
         for light in &self.lights {
             if self.in_shadow(hit.point, light) {
@@ -75,10 +75,10 @@ impl Scene {
             }
             let to_light = (light.position - hit.point).normalize();
             let diffuse = hit.normal.dot(to_light).max(0.0);
-            brightness += diffuse * light.intensity;
+            illumination += light.color * (diffuse * light.intensity);
         }
 
-        let mut color = hit.material.color * brightness.min(1.0);
+        let mut color = hit.material.color * illumination.clamp(0.0, 1.0);
 
         // Bonus: mirror reflection, weighted by the material reflectivity.
         if reflections && hit.material.reflectivity > 0.0 && depth > 0 {
