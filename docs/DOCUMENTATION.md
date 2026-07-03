@@ -1,0 +1,142 @@
+# rt — documentation
+
+`rt` is a ray tracer: for every pixel of the output image it shoots a ray
+from the camera into the scene, finds the closest object it hits, and shades
+that point using the scene lights (with hard shadows and an optional mirror
+reflection bonus). The result is written as an ASCII `.ppm` (P3) image.
+
+## Features
+
+- Four object types: **sphere**, **cube**, **flat plane** and **cylinder**
+- Objects can be placed anywhere in the scene (world coordinates)
+- Movable camera (`look_from` / `look_at` / field of view)
+- Point lights with configurable intensity + global ambient light
+- Hard shadows (a surface lit only by ambient light when a light is blocked)
+- Any output resolution (`--width` / `--height`)
+- Bonus: mirror reflections (`--reflect` flag, per-material reflectivity)
+
+## Rendering images
+
+```console
+# the four sample scenes, written to ./images at 800x600
+cargo run --release -- all
+
+# one scene to stdout (classic subject usage)
+cargo run --release -- 1 > sphere.ppm
+
+# smaller image for quick previews
+cargo run --release -- 3 --width 400 --height 300 -o preview.ppm
+
+# with the reflection bonus enabled
+cargo run --release -- 4 --reflect -o reflective.ppm
+```
+
+Scene names: `1`/`sphere`, `2`/`plane-cube`, `3`/`all-objects`, `4`/`other-view`.
+
+## Building a scene
+
+Scenes are plain Rust code in [`src/scenes.rs`](../src/scenes.rs). A scene is
+a list of objects plus a list of lights, and a camera. Everything below can be
+pasted into a scene function.
+
+### Creating the objects
+
+```rust
+use crate::objects::{Cube, Cylinder, Material, Plane, Sphere};
+use crate::vec3::{Color, Vec3};
+
+// A matte red sphere centered on (1, 1, 1) with radius 1.
+let sphere = Sphere::new(
+    Vec3::new(1.0, 1.0, 1.0),          // center
+    1.0,                               // radius
+    Material::matte(Color::new(0.85, 0.2, 0.2)),
+);
+
+// An axis-aligned cube given by center point and edge length.
+let cube = Cube::new(
+    Vec3::new(0.0, 0.0, -4.0),         // center
+    1.5,                               // edge length
+    Material::matte(Color::new(0.2, 0.45, 0.85)),
+);
+
+// An infinite flat plane given by a point on it and its normal.
+let floor = Plane::new(
+    Vec3::new(0.0, -1.0, 0.0),         // point on the plane
+    Vec3::new(0.0, 1.0, 0.0),          // normal (this one faces up)
+    Material::matte(Color::new(0.6, 0.6, 0.6)),
+);
+
+// A vertical cylinder given by the center of its bottom disc,
+// its radius and its height.
+let cylinder = Cylinder::new(
+    Vec3::new(2.0, -1.0, -5.0),        // bottom center
+    0.7,                               // radius
+    2.2,                               // height
+    Material::matte(Color::new(0.2, 0.75, 0.35)),
+);
+
+// Register them in the scene:
+scene.add(Box::new(sphere));
+scene.add(Box::new(cube));
+scene.add(Box::new(floor));
+scene.add(Box::new(cylinder));
+```
+
+To move an object, change its position vector — e.g. rendering the sphere at
+`(1, 1, 1)` instead of the origin is just `Vec3::new(1.0, 1.0, 1.0)` as its
+center.
+
+### Changing the brightness
+
+Brightness comes from two places:
+
+```rust
+// 1. The ambient light of the scene: base light every surface receives.
+//    First argument of Scene::new — 0.0 = pitch black shadows.
+let mut scene = Scene::new(0.15, background_color);
+
+// 2. Each light's intensity: 1.0 is a normal lamp, 0.5 is half as bright.
+scene.add_light(Light::new(Vec3::new(4.0, 6.0, 2.0), 1.0));  // bright
+scene.add_light(Light::new(Vec3::new(-3.0, 5.0, 0.0), 0.4)); // dim fill
+```
+
+The `plane-cube` sample scene is dimmer than the `sphere` one exactly this
+way: it uses `ambient = 0.08` and a light intensity of `0.55`.
+
+### Changing the camera position and angle
+
+```rust
+use crate::camera::Camera;
+
+let camera = Camera::new(
+    Vec3::new(0.0, 1.2, 2.0),   // look_from: where the camera stands
+    Vec3::new(0.0, 0.0, -5.0),  // look_at:   the point it aims at
+    Vec3::new(0.0, 1.0, 0.0),   // up vector, (0,1,0) unless you want to roll
+    60.0,                        // vertical field of view in degrees
+    aspect,                      // width / height, passed in by main
+);
+```
+
+Moving `look_from` while keeping `look_at` produces the same scene from a
+different perspective — that is exactly how scene 4 reuses the world of
+scene 3.
+
+### Reflections (bonus)
+
+Materials built with `Material::reflective(color, k)` mix `k` (0.0–1.0) of
+the mirrored image into their own color. Reflections are ignored unless the
+`--reflect` flag is passed, so the base render stays fast.
+
+## PPM output format
+
+The generated file is a P3 (ASCII) portable pixmap:
+
+```
+P3          <- format tag
+800 600     <- width, height
+255         <- maximum channel value
+r g b       <- one pixel per line, top-left to bottom-right
+...
+```
+
+Most image viewers (and GIMP, IrfanView, feh...) open `.ppm` directly.
