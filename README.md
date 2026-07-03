@@ -1,0 +1,24 @@
+# rt
+
+A ray tracer written in Rust from scratch. It renders scenes containing
+spheres, cubes, flat planes and cylinders with point lights, shadows and
+optional reflections, and outputs `.ppm` images.
+
+See [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) for a full guide on how to
+build scenes, move the camera, change brightness and render images.
+
+## Quick start
+
+```console
+# render the 4 required sample scenes into ./images
+cargo run --release -- all
+
+# render a single scene to stdout
+cargo run --release -- 1 > sphere.ppm
+
+# custom resolution
+cargo run --release -- 3 --width 400 --height 300 -o preview.ppm
+
+# enable the reflection bonus
+cargo run --release -- 3 --reflect -o shiny.ppm
+```
