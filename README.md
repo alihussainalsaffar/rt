@@ -20,6 +20,11 @@ cargo run --release -- 1 -o sphere.ppm
 # custom resolution
 cargo run --release -- 3 --width 400 --height 300 -o preview.ppm
 
+# move the camera without editing any code
+cargo run --release -- 3 --camera 5.5,3,-1 --look-at 0,-0.3,-5 -o moved.ppm
+
 # enable the reflection bonus
 cargo run --release -- 3 --reflect -o shiny.ppm
 ```
+
+See [HOW_TO_RUN.md](HOW_TO_RUN.md) for a step-by-step guide.

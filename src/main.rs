@@ -13,6 +13,7 @@ use std::process::exit;
 
 use camera::Camera;
 use scene::Scene;
+use vec3::Vec3;
 
 const USAGE: &str = "\
 Usage: rt <scene> [options]
@@ -25,10 +26,13 @@ Scenes:
   all              render the four scenes into ./images
 
 Options:
-  --width <n>    image width in pixels  (default 800)
-  --height <n>   image height in pixels (default 600)
-  -o <file>      write the image to <file> instead of stdout
-  --reflect      enable the reflection bonus
+  --width <n>       image width in pixels  (default 800)
+  --height <n>      image height in pixels (default 600)
+  -o <file>         write the image to <file> instead of stdout
+  --reflect         enable the reflection bonus
+  --camera x,y,z    move the camera to this position
+  --look-at x,y,z   aim the camera at this point
+  --fov <degrees>   vertical field of view (default 60)
 ";
 
 struct Options {
@@ -37,6 +41,9 @@ struct Options {
     height: usize,
     output: Option<String>,
     reflections: bool,
+    camera: Option<Vec3>,
+    look_at: Option<Vec3>,
+    fov: Option<f64>,
 }
 
 fn parse_args() -> Options {
@@ -47,6 +54,9 @@ fn parse_args() -> Options {
         height: 600,
         output: None,
         reflections: false,
+        camera: None,
+        look_at: None,
+        fov: None,
     };
 
     while let Some(arg) = args.next() {
@@ -58,6 +68,9 @@ fn parse_args() -> Options {
                 None => fail("-o expects a file path"),
             },
             "--reflect" => options.reflections = true,
+            "--camera" => options.camera = Some(expect_vec3(args.next(), "--camera")),
+            "--look-at" => options.look_at = Some(expect_vec3(args.next(), "--look-at")),
+            "--fov" => options.fov = Some(expect_float(args.next(), "--fov")),
             "-h" | "--help" => {
                 print!("{USAGE}");
                 exit(0);
@@ -77,6 +90,31 @@ fn expect_number(value: Option<String>, flag: &str) -> usize {
     match value.and_then(|v| v.parse().ok()) {
         Some(n) if n > 0 => n,
         _ => fail(&format!("{flag} expects a positive integer")),
+    }
+}
+
+/// Parse a `x,y,z` triple, e.g. `--camera 5.5,3,-1`.
+fn expect_vec3(value: Option<String>, flag: &str) -> Vec3 {
+    let bad = || fail(&format!("{flag} expects three numbers as x,y,z"));
+    let Some(text) = value else { bad() };
+    let parts: Vec<&str> = text.split(',').collect();
+    if parts.len() != 3 {
+        bad();
+    }
+    let mut n = [0.0; 3];
+    for (slot, part) in n.iter_mut().zip(parts) {
+        match part.trim().parse() {
+            Ok(v) => *slot = v,
+            Err(_) => bad(),
+        }
+    }
+    Vec3::new(n[0], n[1], n[2])
+}
+
+fn expect_float(value: Option<String>, flag: &str) -> f64 {
+    match value.and_then(|v| v.parse().ok()) {
+        Some(v) if v > 0.0 && v < 180.0 => v,
+        _ => fail(&format!("{flag} expects a number between 0 and 180")),
     }
 }
 
@@ -123,6 +161,8 @@ fn render(
 fn render_to(scene_name: &str, options: &Options, path: Option<&str>) -> io::Result<()> {
     let aspect = options.width as f64 / options.height as f64;
     let (scene, camera) = build_scene(scene_name, aspect);
+    // Let the CLI move the point of view without touching the scene source.
+    let camera = camera.moved(options.camera, options.look_at, options.fov, aspect);
     match path {
         Some(path) => {
             let file = File::create(path)?;

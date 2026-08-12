@@ -146,6 +146,21 @@ Moving `look_from` while keeping `look_at` produces the same scene from a
 different perspective — that is exactly how scene 4 reuses the world of
 scene 3.
 
+You do not have to edit the source to do this. The same three parameters are
+exposed on the command line:
+
+```console
+cargo run --release -- 3 --camera 5.5,3,-1 --look-at 0,-0.3,-5 -o moved.ppm
+cargo run --release -- 3 --fov 25 -o telephoto.ppm
+```
+
+Those coordinates are scene 4's camera, so that first command renders scene 3
+into a file that is **byte-identical** to `images/all_objects_other_view.ppm`:
+
+```console
+cmp moved.ppm images/all_objects_other_view.ppm   # silent = identical
+```
+
 ### Reflections (bonus)
 
 Materials built with `Material::reflective(color, k)` mix `k` (0.0–1.0) of
