@@ -13,8 +13,9 @@ build scenes, move the camera, change brightness and render images.
 # render the 4 required sample scenes into ./images
 cargo run --release -- all
 
-# render a single scene to stdout
-cargo run --release -- 1 > sphere.ppm
+# render a single scene to a file
+# (use -o, not `>`: PowerShell corrupts redirected output to UTF-16)
+cargo run --release -- 1 -o sphere.ppm
 
 # custom resolution
 cargo run --release -- 3 --width 400 --height 300 -o preview.ppm

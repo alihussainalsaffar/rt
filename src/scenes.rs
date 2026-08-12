@@ -9,9 +9,16 @@ use crate::vec3::{Color, Vec3};
 
 const SKY: Color = Color::new(0.55, 0.70, 0.85);
 
-/// Scene 1: a single sphere.
+/// Scene 1: a single sphere resting on a ground plane, so the sphere casts a
+/// visible shadow. This is the brightest of the four scenes.
 pub fn sphere(aspect: f64) -> (Scene, Camera) {
     let mut scene = Scene::new(0.15, SKY);
+    // Ground plane placed exactly at the bottom of the sphere.
+    scene.add(Box::new(Plane::new(
+        Vec3::new(0.0, -1.2, 0.0),
+        Vec3::new(0.0, 1.0, 0.0),
+        Material::matte(Color::new(0.75, 0.75, 0.78)),
+    )));
     scene.add(Box::new(Sphere::new(
         Vec3::new(0.0, 0.0, -4.0),
         1.2,
@@ -20,7 +27,7 @@ pub fn sphere(aspect: f64) -> (Scene, Camera) {
     scene.add_light(Light::new(Vec3::new(4.0, 6.0, 2.0), 1.0));
 
     let camera = Camera::new(
-        Vec3::new(0.0, 0.5, 2.0),
+        Vec3::new(0.0, 0.8, 2.0),
         Vec3::new(0.0, 0.0, -4.0),
         Vec3::new(0.0, 1.0, 0.0),
         60.0,

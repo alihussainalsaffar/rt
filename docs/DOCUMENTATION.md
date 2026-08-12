@@ -21,8 +21,8 @@ reflection bonus). The result is written as an ASCII `.ppm` (P3) image.
 # the four sample scenes, written to ./images at 800x600
 cargo run --release -- all
 
-# one scene to stdout (classic subject usage)
-cargo run --release -- 1 > sphere.ppm
+# one scene straight to a file
+cargo run --release -- 1 -o sphere.ppm
 
 # smaller image for quick previews
 cargo run --release -- 3 --width 400 --height 300 -o preview.ppm
@@ -32,6 +32,31 @@ cargo run --release -- 4 --reflect -o reflective.ppm
 ```
 
 Scene names: `1`/`sphere`, `2`/`plane-cube`, `3`/`all-objects`, `4`/`other-view`.
+
+> **Prefer `-o file.ppm` over `> file.ppm`.** Shell redirection works on
+> Linux/macOS, but **Windows PowerShell** re-encodes redirected output as
+> UTF-16, which produces a `.ppm` no image viewer can open. The `-o` flag
+> writes the bytes itself and is safe on every platform.
+
+## The four sample images
+
+`cargo run --release -- all` regenerates all four, each 800x600, into `images/`:
+
+| # | File | Contents | Mean brightness |
+|---|------|----------|-----------------|
+| 1 | `sphere.ppm` | A sphere on a ground plane, casting a shadow | 150 / 255 |
+| 2 | `plane_cube.ppm` | A flat plane and a cube, **deliberately dimmer** | 70 / 255 |
+| 3 | `all_objects.ppm` | Sphere + cube + cylinder + plane, front view | 141 / 255 |
+| 4 | `all_objects_other_view.ppm` | The **same world as #3**, camera moved | 120 / 255 |
+
+Scene 2 is lit at roughly **half** the brightness of scene 1 (ambient `0.08`
+vs `0.15`, light intensity `0.55` vs `1.0`), which is the "reduced brightness"
+the subject asks for. Every one of the four images contains at least one
+object shadow.
+
+Scenes 3 and 4 call the *same* `all_objects_world()` function and differ only
+in their `Camera`, which is what makes them a genuine change of viewpoint
+rather than a second, separately-built scene.
 
 ## Building a scene
 
