@@ -1,3 +1,7 @@
 /target
 /*.ppm
 *.png
+
+# Local presentation decks — kept out of the repo on purpose.
+docs/project-explainer.html
+docs/audit-plan.html

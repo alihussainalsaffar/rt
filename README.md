@@ -28,3 +28,10 @@ cargo run --release -- 3 --reflect -o shiny.ppm
 ```
 
 See [HOW_TO_RUN.md](HOW_TO_RUN.md) for a step-by-step guide.
+
+## Documentation
+
+| File | What it covers |
+|------|----------------|
+| [HOW_TO_RUN.md](HOW_TO_RUN.md) | Step-by-step: install, build, render, change resolution, move the camera |
+| [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) | Reference: creating objects, changing brightness, moving the camera |
