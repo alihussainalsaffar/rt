@@ -34,6 +34,7 @@ See [HOW_TO_RUN.md](HOW_TO_RUN.md) for a step-by-step guide.
 | File | What it covers |
 |------|----------------|
 | [HOW_TO_RUN.md](HOW_TO_RUN.md) | Step-by-step: install, build, render, change resolution, move the camera |
+| [DEMO.md](DEMO.md) | The audit run sheet: every command to run and what to say, in order |
 | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) | Reference: creating objects, changing brightness, moving the camera |
 | [docs/subject.md](docs/subject.md) | The official project subject, copied from 01-edu/public |
 | [docs/audit.md](docs/audit.md) | The official audit checklist, copied from 01-edu/public |
