@@ -38,11 +38,11 @@ impl Vec3 {
     }
 
     pub fn normalize(self) -> Self {
-        let len = self.length();
-        if len == 0.0 {
+        let length = self.length();
+        if length == 0.0 {
             return Self::zero();
         }
-        self / len
+        self / length
     }
 
     /// Reflect this vector around a (unit) normal.
@@ -51,11 +51,11 @@ impl Vec3 {
     }
 
     /// Component-wise clamp, used when converting colors to 0..=255.
-    pub fn clamp(self, min: f64, max: f64) -> Self {
+    pub fn clamp(self, minimum: f64, maximum: f64) -> Self {
         Self::new(
-            self.x.clamp(min, max),
-            self.y.clamp(min, max),
-            self.z.clamp(min, max),
+            self.x.clamp(minimum, maximum),
+            self.y.clamp(minimum, maximum),
+            self.z.clamp(minimum, maximum),
         )
     }
 }
@@ -92,8 +92,8 @@ impl Neg for Vec3 {
 
 impl Mul<f64> for Vec3 {
     type Output = Self;
-    fn mul(self, s: f64) -> Self {
-        Self::new(self.x * s, self.y * s, self.z * s)
+    fn mul(self, scalar: f64) -> Self {
+        Self::new(self.x * scalar, self.y * scalar, self.z * scalar)
     }
 }
 
@@ -107,8 +107,8 @@ impl Mul for Vec3 {
 
 impl Div<f64> for Vec3 {
     type Output = Self;
-    fn div(self, s: f64) -> Self {
-        Self::new(self.x / s, self.y / s, self.z / s)
+    fn div(self, scalar: f64) -> Self {
+        Self::new(self.x / scalar, self.y / scalar, self.z / scalar)
     }
 }
 
@@ -118,22 +118,22 @@ mod tests {
 
     #[test]
     fn dot_and_cross() {
-        let a = Vec3::new(1.0, 0.0, 0.0);
-        let b = Vec3::new(0.0, 1.0, 0.0);
-        assert_eq!(a.dot(b), 0.0);
-        assert_eq!(a.cross(b), Vec3::new(0.0, 0.0, 1.0));
+        let x_axis = Vec3::new(1.0, 0.0, 0.0);
+        let y_axis = Vec3::new(0.0, 1.0, 0.0);
+        assert_eq!(x_axis.dot(y_axis), 0.0);
+        assert_eq!(x_axis.cross(y_axis), Vec3::new(0.0, 0.0, 1.0));
     }
 
     #[test]
     fn normalize_gives_unit_length() {
-        let v = Vec3::new(3.0, 4.0, 0.0).normalize();
-        assert!((v.length() - 1.0).abs() < 1e-12);
+        let unit = Vec3::new(3.0, 4.0, 0.0).normalize();
+        assert!((unit.length() - 1.0).abs() < 1e-12);
     }
 
     #[test]
     fn reflect_flips_incoming_ray() {
-        let v = Vec3::new(1.0, -1.0, 0.0);
-        let n = Vec3::new(0.0, 1.0, 0.0);
-        assert_eq!(v.reflect(n), Vec3::new(1.0, 1.0, 0.0));
+        let incoming = Vec3::new(1.0, -1.0, 0.0);
+        let floor_normal = Vec3::new(0.0, 1.0, 0.0);
+        assert_eq!(incoming.reflect(floor_normal), Vec3::new(1.0, 1.0, 0.0));
     }
 }

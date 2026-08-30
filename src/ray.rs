@@ -15,8 +15,10 @@ impl Ray {
         }
     }
 
-    /// Point reached after travelling `t` units along the ray.
-    pub fn at(&self, t: f64) -> Vec3 {
-        self.origin + self.direction * t
+    /// Point reached after travelling `distance` units along the ray.
+    /// Because `direction` is always normalized, this is a real world-space
+    /// distance rather than an arbitrary scale factor.
+    pub fn at(&self, distance: f64) -> Vec3 {
+        self.origin + self.direction * distance
     }
 }

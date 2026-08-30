@@ -6,3 +6,11 @@
 docs/project-explainer.html
 docs/audit-plan.html
 docs/project-audit-explainer.html
+
+# Local printable study books — kept out of the repo on purpose.
+docs/rt-explained.docx
+docs/rt-code-arabic.docx
+docs/rt-code-arabic.pdf
+
+# Word lock/owner files.
+~$*

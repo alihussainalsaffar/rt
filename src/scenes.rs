@@ -11,7 +11,7 @@ const SKY: Color = Color::new(0.55, 0.70, 0.85);
 
 /// Scene 1: a single sphere resting on a ground plane, so the sphere casts a
 /// visible shadow. This is the brightest of the four scenes.
-pub fn sphere(aspect: f64) -> (Scene, Camera) {
+pub fn sphere(aspect_ratio: f64) -> (Scene, Camera) {
     let mut scene = Scene::new(0.15, SKY);
     // Ground plane placed exactly at the bottom of the sphere.
     scene.add(Box::new(Plane::new(
@@ -31,13 +31,13 @@ pub fn sphere(aspect: f64) -> (Scene, Camera) {
         Vec3::new(0.0, 0.0, -4.0),
         Vec3::new(0.0, 1.0, 0.0),
         60.0,
-        aspect,
+        aspect_ratio,
     );
     (scene, camera)
 }
 
 /// Scene 2: a flat plane and a cube, dimmer than the sphere scene.
-pub fn plane_and_cube(aspect: f64) -> (Scene, Camera) {
+pub fn plane_and_cube(aspect_ratio: f64) -> (Scene, Camera) {
     // Lower ambient light and lower lamp intensity than in `sphere`.
     let mut scene = Scene::new(0.08, SKY * 0.55);
     scene.add(Box::new(Plane::new(
@@ -57,7 +57,7 @@ pub fn plane_and_cube(aspect: f64) -> (Scene, Camera) {
         Vec3::new(0.0, -0.3, -4.5),
         Vec3::new(0.0, 1.0, 0.0),
         60.0,
-        aspect,
+        aspect_ratio,
     );
     (scene, camera)
 }
@@ -92,25 +92,25 @@ fn all_objects_world() -> Scene {
 }
 
 /// Scene 3: every object, seen from the front.
-pub fn all_objects(aspect: f64) -> (Scene, Camera) {
+pub fn all_objects(aspect_ratio: f64) -> (Scene, Camera) {
     let camera = Camera::new(
         Vec3::new(0.0, 1.2, 2.0),
         Vec3::new(0.0, -0.2, -5.0),
         Vec3::new(0.0, 1.0, 0.0),
         60.0,
-        aspect,
+        aspect_ratio,
     );
     (all_objects_world(), camera)
 }
 
 /// Scene 4: the exact same world as scene 3, from another point of view.
-pub fn all_objects_other_view(aspect: f64) -> (Scene, Camera) {
+pub fn all_objects_other_view(aspect_ratio: f64) -> (Scene, Camera) {
     let camera = Camera::new(
         Vec3::new(5.5, 3.0, -1.0),
         Vec3::new(0.0, -0.3, -5.0),
         Vec3::new(0.0, 1.0, 0.0),
         60.0,
-        aspect,
+        aspect_ratio,
     );
     (all_objects_world(), camera)
 }

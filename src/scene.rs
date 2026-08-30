@@ -4,9 +4,11 @@ use crate::ray::Ray;
 use crate::vec3::Color;
 
 /// Small offset used to avoid self-intersection ("shadow acne").
-const EPSILON: f64 = 1e-4;
+/// Rays start this far along instead of at zero, so a surface cannot report
+/// hitting itself because of floating-point rounding.
+const SURFACE_EPSILON: f64 = 1e-4;
 /// Maximum number of reflection bounces (bonus feature).
-const MAX_DEPTH: u32 = 4;
+const MAX_REFLECTION_BOUNCES: u32 = 4;
 
 pub struct Scene {
     pub objects: Vec<Box<dyn Object>>,
@@ -35,34 +37,42 @@ impl Scene {
     }
 
     /// Closest intersection of `ray` with any object in the scene.
-    fn hit(&self, ray: &Ray, t_min: f64, t_max: f64) -> Option<HitRecord> {
-        let mut closest = t_max;
-        let mut best = None;
+    ///
+    /// Feeding the best distance found so far back in as the new upper bound
+    /// is what makes this the depth test: later objects are only considered
+    /// over the range where they could still win.
+    fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
+        let mut closest_distance = max_distance;
+        let mut closest_hit = None;
         for object in &self.objects {
-            if let Some(hit) = object.hit(ray, t_min, closest) {
-                closest = hit.t;
-                best = Some(hit);
+            if let Some(record) = object.hit(ray, min_distance, closest_distance) {
+                closest_distance = record.distance;
+                closest_hit = Some(record);
             }
         }
-        best
+        closest_hit
     }
 
     /// True if something blocks the segment between a point and a light.
     fn in_shadow(&self, point: crate::vec3::Vec3, light: &Light) -> bool {
         let to_light = light.position - point;
-        let distance = to_light.length();
+        // Search stops at the lamp, so an object behind it cannot block it.
+        let distance_to_light = to_light.length();
         let shadow_ray = Ray::new(point, to_light);
-        self.hit(&shadow_ray, EPSILON, distance).is_some()
+        self.hit(&shadow_ray, SURFACE_EPSILON, distance_to_light)
+            .is_some()
     }
 
     /// Color seen along `ray`. Lambertian shading + hard shadows, plus
     /// mirror reflections when `reflections` is enabled.
     pub fn trace(&self, ray: &Ray, reflections: bool) -> Color {
-        self.trace_depth(ray, reflections, MAX_DEPTH)
+        self.trace_with_bounces(ray, reflections, MAX_REFLECTION_BOUNCES)
     }
 
-    fn trace_depth(&self, ray: &Ray, reflections: bool, depth: u32) -> Color {
-        let Some(hit) = self.hit(ray, EPSILON, f64::INFINITY) else {
+    /// * `bounces_left` - reflection budget, decremented on each recursion,
+    ///   which is what guarantees this terminates
+    fn trace_with_bounces(&self, ray: &Ray, reflections: bool, bounces_left: u32) -> Color {
+        let Some(surface) = self.hit(ray, SURFACE_EPSILON, f64::INFINITY) else {
             return self.background;
         };
 
@@ -70,22 +80,27 @@ impl Scene {
         let mut illumination = Color::new(1.0, 1.0, 1.0) * self.ambient;
 
         for light in &self.lights {
-            if self.in_shadow(hit.point, light) {
+            if self.in_shadow(surface.point, light) {
                 continue;
             }
-            let to_light = (light.position - hit.point).normalize();
-            let diffuse = hit.normal.dot(to_light).max(0.0);
-            illumination += light.color * (diffuse * light.intensity);
+            let to_light = (light.position - surface.point).normalize();
+            // Lambert's law. The max() matters: a surface facing away gives a
+            // negative dot product and would otherwise subtract light.
+            let diffuse_factor = surface.normal.dot(to_light).max(0.0);
+            illumination += light.color * (diffuse_factor * light.intensity);
         }
 
-        let mut color = hit.material.color * illumination.clamp(0.0, 1.0);
+        // Clamping the illumination before the multiply means several lamps
+        // can never make a surface brighter than its own color.
+        let mut color = surface.material.color * illumination.clamp(0.0, 1.0);
 
         // Bonus: mirror reflection, weighted by the material reflectivity.
-        if reflections && hit.material.reflectivity > 0.0 && depth > 0 {
-            let reflected = Ray::new(hit.point, ray.direction.reflect(hit.normal));
-            let reflected_color = self.trace_depth(&reflected, reflections, depth - 1);
-            let k = hit.material.reflectivity;
-            color = color * (1.0 - k) + reflected_color * k;
+        if reflections && surface.material.reflectivity > 0.0 && bounces_left > 0 {
+            let reflected_ray = Ray::new(surface.point, ray.direction.reflect(surface.normal));
+            let reflected_color =
+                self.trace_with_bounces(&reflected_ray, reflections, bounces_left - 1);
+            let reflectivity = surface.material.reflectivity;
+            color = color * (1.0 - reflectivity) + reflected_color * reflectivity;
         }
 
         color.clamp(0.0, 1.0)
