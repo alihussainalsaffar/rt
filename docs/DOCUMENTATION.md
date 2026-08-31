@@ -46,8 +46,8 @@ Scene names: `1`/`sphere`, `2`/`plane-cube`, `3`/`all-objects`, `4`/`other-view`
 |---|------|----------|-----------------|
 | 1 | `sphere.ppm` | A sphere on a ground plane, casting a shadow | 150 / 255 |
 | 2 | `plane_cube.ppm` | A flat plane and a cube, **deliberately dimmer** | 70 / 255 |
-| 3 | `all_objects.ppm` | Sphere + cube + cylinder + plane, front view | 141 / 255 |
-| 4 | `all_objects_other_view.ppm` | The **same world as #3**, camera moved | 120 / 255 |
+| 3 | `all_objects.ppm` | Sphere + cube + cylinder + plane, front view | 134 / 255 |
+| 4 | `all_objects_other_view.ppm` | The **same world as #3**, camera moved | 110 / 255 |
 
 Scene 2 is lit at roughly **half** the brightness of scene 1 (ambient `0.08`
 vs `0.15`, light intensity `0.55` vs `1.0`), which is the "reduced brightness"
@@ -122,11 +122,17 @@ let mut scene = Scene::new(0.15, background_color);
 
 // 2. Each light's intensity: 1.0 is a normal lamp, 0.5 is half as bright.
 scene.add_light(Light::new(Vec3::new(4.0, 6.0, 2.0), 1.0));  // bright
-scene.add_light(Light::new(Vec3::new(-3.0, 5.0, 0.0), 0.4)); // dim fill
 ```
 
 The `plane-cube` sample scene is dimmer than the `sphere` one exactly this
 way: it uses `ambient = 0.08` and a light intensity of `0.55`.
+
+> **One lamp per scene, on purpose.** Adding a second light is supported —
+> `add_light` can be called any number of times — but every extra lamp gives
+> every object **another shadow**, pointing away from that lamp. All four
+> sample scenes use a single light so each object casts exactly one shadow.
+> To lift the shaded side of an object, raise `ambient` rather than adding a
+> fill light.
 
 ### Changing the camera position and angle
 

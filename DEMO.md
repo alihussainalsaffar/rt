@@ -141,8 +141,8 @@ done
 Expected:
 
 ```
-all_objects.ppm                  141 / 255
-all_objects_other_view.ppm       120 / 255
+all_objects.ppm                  134 / 255
+all_objects_other_view.ppm       110 / 255
 plane_cube.ppm                   70 / 255
 sphere.ppm                       150 / 255
 ```

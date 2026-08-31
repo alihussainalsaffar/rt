@@ -86,8 +86,10 @@ fn all_objects_world() -> Scene {
         2.2,
         Material::matte(Color::new(0.20, 0.75, 0.35)),
     )));
+    // A single lamp, so every object casts exactly one shadow. A second fill
+    // light would lift the shaded sides, but it also gives each object a
+    // second shadow going the other way, which reads as a bug.
     scene.add_light(Light::new(Vec3::new(4.0, 7.0, 2.0), 1.0));
-    scene.add_light(Light::new(Vec3::new(-5.0, 4.0, 0.0), 0.35));
     scene
 }
 
