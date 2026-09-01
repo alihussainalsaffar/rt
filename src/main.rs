@@ -39,6 +39,7 @@ Options:
   --ambient <n>     base light on every surface, which sets shadow depth
   --move <name>:x,y,z    move one object; name is sphere, cube, cylinder or
                     plane. May be given more than once.
+  --allow-overlap   render even if two objects share the same space
 ";
 
 /// Everything the command line can set.
@@ -59,6 +60,7 @@ struct Options {
     ambient: Option<f64>,
     /// Every `--move name:x,y,z` given, in the order they appeared.
     object_moves: Vec<(String, Vec3)>,
+    allow_overlap: bool,
 }
 
 fn parse_args() -> Options {
@@ -77,6 +79,7 @@ fn parse_args() -> Options {
         light_intensity: None,
         ambient: None,
         object_moves: Vec::new(),
+        allow_overlap: false,
     };
 
     while let Some(arg) = args.next() {
@@ -101,6 +104,7 @@ fn parse_args() -> Options {
             "--move" => options
                 .object_moves
                 .push(expect_named_vec3(args.next(), "--move")),
+            "--allow-overlap" => options.allow_overlap = true,
             "-h" | "--help" => {
                 print!("{USAGE}");
                 exit(0);
@@ -344,6 +348,23 @@ fn render_to(scene_name: &str, options: &Options, path: Option<&str>) -> io::Res
         if !scene.move_object(name, *position) {
             fail(&format!(
                 "--move: this scene has no object called '{name}'. The names are sphere, cube, cylinder and plane."
+            ));
+        }
+    }
+    // Solid objects cannot share the same space. Checking here catches both a
+    // scene that was written that way and a --move that put one object inside
+    // another, and it happens before any pixel is traced, so nothing is spent
+    // rendering a picture that was never going to be right.
+    if !options.allow_overlap {
+        if let Some(collision) = scene.collision() {
+            let (axis, depth) = collision.shallowest_axis();
+            fail(&format!(
+                "the {} and the {} are inside each other by {:.2} x {:.2} x {:.2}. Separate them by more than {depth:.2} along {axis}, make one smaller, or pass --allow-overlap to render them as they are.",
+                collision.first,
+                collision.second,
+                collision.overlap.x,
+                collision.overlap.y,
+                collision.overlap.z,
             ));
         }
     }

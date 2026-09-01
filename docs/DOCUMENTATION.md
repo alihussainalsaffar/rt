@@ -12,6 +12,8 @@ reflection bonus). The result is written as an ASCII `.ppm` (P3) image.
 - Movable camera (`look_from` / `look_at` / field of view)
 - Point lights with configurable intensity + global ambient light
 - Hard shadows (a surface lit only by ambient light when a light is blocked)
+- Objects are checked for overlap before rendering, so none can be placed
+  inside another
 - Any output resolution (`--width` / `--height`)
 - Bonus: mirror reflections (`--reflect` flag, per-material reflectivity)
 
@@ -115,7 +117,7 @@ You do not have to edit the source to do that. `--move` takes the object's
 name and the position to put it at, and may be repeated:
 
 ```console
-cargo run --release -- 3 --move sphere:1,1,-5 -o moved.ppm
+cargo run --release -- 3 --move sphere:0,1.8,-5 -o floating.ppm
 cargo run --release -- 3 --move sphere:2.2,0,-5 --move cylinder:-2.2,-1,-4.8 -o swapped.ppm
 ```
 
@@ -124,6 +126,38 @@ object's defining point: the centre of a sphere or a cube, the centre of the
 bottom disc of a cylinder, and any point lying on a plane. A size is *not*
 exposed this way, because it is fixed when the object is built — change a
 radius, a side length or a height in `src/scenes.rs`.
+
+### Objects cannot be put inside one another
+
+Two solid objects in the same place is not a scene, it is a mistake, and it
+looks like one: the surfaces cut through each other and the shadows stop making
+sense. So before anything is traced, every pair of objects is checked, and a
+scene that has one object buried in another is refused with the names and the
+depth:
+
+```console
+$ cargo run --release -- 3 --move sphere:0,-0.35,-4.5 -o bad.ppm
+rt: the sphere and the cube are inside each other by 1.30 x 1.30 x 1.30.
+Separate them by more than 1.30 along x, make one smaller, or pass
+--allow-overlap to render them as they are.
+```
+
+The check happens once, after the scene is built and after any `--move`, so it
+catches a hand-edited `src/scenes.rs` as well as a bad flag, and it costs
+nothing per pixel.
+
+What is compared is each object's **axis-aligned bounding box** — the smallest
+upright box that contains it. For a cube that box is the shape exactly; for a
+sphere and a cylinder it is a little larger than the shape, so a sphere resting
+near the corner of a cube can be refused although the two surfaces never quite
+meet. Being too careful is the safe direction to be wrong in, and
+`--allow-overlap` renders the scene anyway when the placement really is fine
+(or when the overlap is the point).
+
+Objects that merely *touch* are allowed, which matters because every sample
+scene rests its objects exactly on the ground plane. The plane itself is
+excluded from the check: it is infinite, so it has no box, and everything is
+supposed to be sitting on it.
 
 ### Changing the brightness
 

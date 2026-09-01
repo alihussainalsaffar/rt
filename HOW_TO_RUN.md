@@ -162,6 +162,46 @@ The object names are `sphere`, `cube`, `cylinder` and `plane`. A shadow always
 points directly away from the lamp, so moving the lamp left swings the shadows
 right, and raising the lamp shortens them.
 
+A `--move` that would put one object inside another is refused before anything
+is rendered — see section 7c.
+
+---
+
+## 7c. Objects cannot be put inside one another
+
+Two solid objects in the same place is not a scene, it is a mistake, and it
+looks like one: the surfaces cut through each other and the shadows stop making
+sense. Every pair of objects is checked before a single pixel is traced:
+
+```bash
+cargo run --release -- 3 --move sphere:0,-0.35,-4.5 -o bad.ppm
+```
+
+```
+rt: the sphere and the cube are inside each other by 1.30 x 1.30 x 1.30.
+Separate them by more than 1.30 along x, make one smaller, or pass
+--allow-overlap to render them as they are.
+```
+
+The message names both objects, says how deep the overlap runs on each axis,
+and gives the cheapest way out — the shortest distance along one axis that
+separates them.
+
+Three things worth knowing:
+
+| | |
+|---|---|
+| **Touching is allowed** | Every sample scene rests its objects exactly on the ground, so a shared face is fine. Only genuine overlap is refused. |
+| **The plane is exempt** | It is infinite, so it has no bounding box, and everything is meant to be standing on it. |
+| **The test is deliberately generous** | What is compared is each object's upright bounding box, which is exact for a cube but slightly larger than a sphere or a cylinder. A sphere very close to the corner of a cube can be refused although the surfaces never quite meet. |
+
+`--allow-overlap` renders anyway, for the case where the test is being too
+careful or where the overlap is the point:
+
+```bash
+cargo run --release -- 3 --move sphere:0,-0.35,-4.5 --allow-overlap -o merged.ppm
+```
+
 ---
 
 ## 8. Everything the CLI accepts
@@ -189,6 +229,7 @@ Options:
   --ambient <n>     base light on every surface, which sets shadow depth
   --move <name>:x,y,z    move one object; name is sphere, cube, cylinder or
                     plane. May be given more than once.
+  --allow-overlap   render even if two objects share the same space
 ```
 
 Run `cargo run --release -- --help` to see it yourself.
@@ -256,13 +297,14 @@ Full details in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## 12. See every option side by side
 
-[`gallery.html`](gallery.html) is a single self-contained page with 97 renders
-grouped into fourteen comparisons: the four required scenes, eight camera
+[`gallery.html`](gallery.html) is a single self-contained page with 101 renders
+grouped into fifteen comparisons: the four required scenes, eight camera
 positions, five fields of view, five resolutions, reflections on and off, six
 light positions, a nine-way light compass, a seven-step left-to-right light
 sweep, a five-step light rise, five light intensities, four ambient levels, ten
 object positions, a fifteen-cell grid of five light directions against three
-object arrangements, and ten object sizes.
+object arrangements, four shots of the overlap guard allowing and refusing a
+placement, and ten object sizes.
 
 Every image but the last ten carries the exact command that produced it; the
 last ten change a size, which has no flag, so those carry the line of

@@ -2,6 +2,7 @@ use crate::light::Light;
 use crate::objects::{HitRecord, Object};
 use crate::ray::Ray;
 use crate::vec3::Color;
+use crate::vec3::Vec3;
 
 /// Small offset used to avoid self-intersection ("shadow acne").
 /// Rays start this far along instead of at zero, so a surface cannot report
@@ -34,6 +35,30 @@ impl Scene {
 
     pub fn add_light(&mut self, light: Light) {
         self.lights.push(light);
+    }
+
+    /// Two objects found sharing the same space.
+    pub fn collision(&self) -> Option<Collision> {
+        // Every pair once: the inner loop starts one past the outer one, so a
+        // pair is never tested twice and nothing is tested against itself.
+        for (i, first) in self.objects.iter().enumerate() {
+            let Some(first_bounds) = first.bounds() else {
+                continue;
+            };
+            for second in &self.objects[i + 1..] {
+                let Some(second_bounds) = second.bounds() else {
+                    continue;
+                };
+                if let Some(overlap) = first_bounds.overlap(&second_bounds) {
+                    return Some(Collision {
+                        first: first.name(),
+                        second: second.name(),
+                        overlap,
+                    });
+                }
+            }
+        }
+        None
     }
 
     /// Put the object called `name` at `position`, so the command line can
@@ -132,5 +157,30 @@ impl Scene {
         }
 
         color.clamp(0.0, 1.0)
+    }
+}
+
+/// A pair of objects that are inside one another, and by how much.
+pub struct Collision {
+    pub first: &'static str,
+    pub second: &'static str,
+    /// How deep the overlap runs along each axis.
+    pub overlap: Vec3,
+}
+
+impl Collision {
+    /// The axis the pair is least buried along, as a name and a distance.
+    ///
+    /// Separating them along that axis is the smallest move that fixes the
+    /// overlap, so it is the one worth suggesting.
+    pub fn shallowest_axis(&self) -> (&'static str, f64) {
+        let (mut axis, mut depth) = ("x", self.overlap.x);
+        if self.overlap.y < depth {
+            (axis, depth) = ("y", self.overlap.y);
+        }
+        if self.overlap.z < depth {
+            (axis, depth) = ("z", self.overlap.z);
+        }
+        (axis, depth)
     }
 }

@@ -39,6 +39,51 @@ pub struct HitRecord {
 }
 
 /// Any geometry that a ray can intersect.
+/// An axis-aligned box that fully contains an object, used to keep two
+/// objects from being placed inside one another.
+///
+/// A box is a deliberately generous stand-in for the real shape: it is the
+/// smallest one that contains the object, so the test never lets a genuine
+/// overlap through, but it can report one for a sphere sitting close to the
+/// corner of a cube where the surfaces do not actually meet. Refusing that
+/// placement is the safe way to be wrong, and `--allow-overlap` is there for
+/// when it is wrong.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Aabb {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+/// Boxes closer than this count as touching rather than overlapping, so an
+/// object resting exactly on the ground or set flush against another one is
+/// allowed. It is far below any distance that is visible in a render.
+const TOUCHING_TOLERANCE: f64 = 1e-6;
+
+impl Aabb {
+    pub fn new(min: Vec3, max: Vec3) -> Self {
+        Self { min, max }
+    }
+
+    /// How far the two boxes reach into each other along each axis, or `None`
+    /// if they miss on at least one axis.
+    ///
+    /// Two boxes overlap only when they overlap on *all three* axes, which is
+    /// why one clear axis is enough to answer no. Every returned component is
+    /// greater than the touching tolerance.
+    pub fn overlap(&self, other: &Aabb) -> Option<Vec3> {
+        let depth =
+            |min_a: f64, max_a: f64, min_b: f64, max_b: f64| max_a.min(max_b) - min_a.max(min_b);
+        let x = depth(self.min.x, self.max.x, other.min.x, other.max.x);
+        let y = depth(self.min.y, self.max.y, other.min.y, other.max.y);
+        let z = depth(self.min.z, self.max.z, other.min.z, other.max.z);
+        if x > TOUCHING_TOLERANCE && y > TOUCHING_TOLERANCE && z > TOUCHING_TOLERANCE {
+            Some(Vec3::new(x, y, z))
+        } else {
+            None
+        }
+    }
+}
+
 pub trait Object: Sync {
     /// Find where `ray` first meets this object.
     ///
@@ -57,6 +102,11 @@ pub trait Object: Sync {
     /// centre of the bottom disc for a cylinder, and any point lying on the
     /// surface for a plane.
     fn move_to(&mut self, position: Vec3);
+
+    /// The box that contains this object, or `None` for one that has no
+    /// finite extent. Only the plane returns `None`: it is unbounded, and
+    /// every other object is meant to rest on it rather than avoid it.
+    fn bounds(&self) -> Option<Aabb>;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +136,11 @@ impl Object for Sphere {
 
     fn move_to(&mut self, position: Vec3) {
         self.center = position;
+    }
+
+    fn bounds(&self) -> Option<Aabb> {
+        let radius = Vec3::new(self.radius, self.radius, self.radius);
+        Some(Aabb::new(self.center - radius, self.center + radius))
     }
 
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
@@ -159,6 +214,11 @@ impl Object for Plane {
         self.point = position;
     }
 
+    fn bounds(&self) -> Option<Aabb> {
+        // A plane runs on for ever, so there is no box to give.
+        None
+    }
+
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
         // How much of the ray runs along the normal. A tolerance rather than
         // an equality test, because floating point rarely lands on exact zero.
@@ -217,6 +277,12 @@ impl Object for Cube {
         let half_extent = (self.max - self.min) * 0.5;
         self.min = position - half_extent;
         self.max = position + half_extent;
+    }
+
+    fn bounds(&self) -> Option<Aabb> {
+        // A cube is already stored as its own box, and being axis aligned it
+        // is the one shape the box describes exactly.
+        Some(Aabb::new(self.min, self.max))
     }
 
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
@@ -405,6 +471,15 @@ impl Object for Cylinder {
         self.base = position;
     }
 
+    fn bounds(&self) -> Option<Aabb> {
+        // Upright, so the box is the radius sideways and the height upward
+        // from the centre of the bottom disc.
+        Some(Aabb::new(
+            self.base - Vec3::new(self.radius, 0.0, self.radius),
+            self.base + Vec3::new(self.radius, self.height, self.radius),
+        ))
+    }
+
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
         // The only shape here made of more than one surface, so it is the only
         // one that has to pick a winner among several candidates.
@@ -488,5 +563,50 @@ mod tests {
         let cap_ray = Ray::new(Vec3::new(0.0, 5.0, -5.0), Vec3::new(0.0, -1.0, 0.0));
         let cap_hit = cylinder.hit(&cap_ray, 0.001, f64::INFINITY).unwrap();
         assert_eq!(cap_hit.normal, Vec3::new(0.0, 1.0, 0.0));
+    }
+
+    #[test]
+    fn bounds_wrap_each_shape() {
+        let sphere = Sphere::new(Vec3::new(0.0, 1.0, -5.0), 2.0, material());
+        let sphere_box = sphere.bounds().unwrap();
+        assert_eq!(sphere_box.min, Vec3::new(-2.0, -1.0, -7.0));
+        assert_eq!(sphere_box.max, Vec3::new(2.0, 3.0, -3.0));
+
+        // A cylinder grows sideways by its radius and upward by its height,
+        // starting from the centre of its bottom disc.
+        let cylinder = Cylinder::new(Vec3::new(0.0, -1.0, -5.0), 0.5, 3.0, material());
+        let cylinder_box = cylinder.bounds().unwrap();
+        assert_eq!(cylinder_box.min, Vec3::new(-0.5, -1.0, -5.5));
+        assert_eq!(cylinder_box.max, Vec3::new(0.5, 2.0, -4.5));
+
+        // A plane is unbounded, so it has no box and is never in the way.
+        let plane = Plane::new(Vec3::zero(), Vec3::new(0.0, 1.0, 0.0), material());
+        assert!(plane.bounds().is_none());
+    }
+
+    #[test]
+    fn overlap_needs_all_three_axes() {
+        let unit = |x: f64, y: f64, z: f64| {
+            Aabb::new(Vec3::new(x, y, z), Vec3::new(x + 1.0, y + 1.0, z + 1.0))
+        };
+        let origin = unit(0.0, 0.0, 0.0);
+
+        // Buried by a quarter on every axis.
+        let overlap = origin.overlap(&unit(0.75, 0.75, 0.75)).unwrap();
+        assert!((overlap.x - 0.25).abs() < 1e-9);
+        assert!((overlap.y - 0.25).abs() < 1e-9);
+        assert!((overlap.z - 0.25).abs() < 1e-9);
+
+        // Clear on z alone is enough to miss, however deep the other two are.
+        assert!(origin.overlap(&unit(0.75, 0.75, 2.0)).is_none());
+    }
+
+    #[test]
+    fn touching_faces_are_not_an_overlap() {
+        // The case every sample scene relies on: an object resting exactly on
+        // the surface below it must not count as being inside it.
+        let lower = Aabb::new(Vec3::zero(), Vec3::new(1.0, 1.0, 1.0));
+        let resting_on_top = Aabb::new(Vec3::new(0.0, 1.0, 0.0), Vec3::new(1.0, 2.0, 1.0));
+        assert!(lower.overlap(&resting_on_top).is_none());
     }
 }
