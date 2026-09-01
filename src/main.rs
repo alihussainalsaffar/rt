@@ -34,6 +34,11 @@ Options:
   --camera x,y,z    move the camera to this position
   --look-at x,y,z   aim the camera at this point
   --fov <degrees>   vertical field of view (default 60)
+  --light x,y,z     move the light to this position
+  --light-intensity <n>  lamp brightness (1.0 is the normal lamp)
+  --ambient <n>     base light on every surface, which sets shadow depth
+  --move <name>:x,y,z    move one object; name is sphere, cube, cylinder or
+                    plane. May be given more than once.
 ";
 
 /// Everything the command line can set.
@@ -49,6 +54,11 @@ struct Options {
     camera_position: Option<Vec3>,
     camera_look_at: Option<Vec3>,
     vertical_fov_degrees: Option<f64>,
+    light_position: Option<Vec3>,
+    light_intensity: Option<f64>,
+    ambient: Option<f64>,
+    /// Every `--move name:x,y,z` given, in the order they appeared.
+    object_moves: Vec<(String, Vec3)>,
 }
 
 fn parse_args() -> Options {
@@ -63,6 +73,10 @@ fn parse_args() -> Options {
         camera_position: None,
         camera_look_at: None,
         vertical_fov_degrees: None,
+        light_position: None,
+        light_intensity: None,
+        ambient: None,
+        object_moves: Vec::new(),
     };
 
     while let Some(arg) = args.next() {
@@ -79,6 +93,14 @@ fn parse_args() -> Options {
             "--fov" => {
                 options.vertical_fov_degrees = Some(expect_angle_degrees(args.next(), "--fov"))
             }
+            "--light" => options.light_position = Some(expect_vec3(args.next(), "--light")),
+            "--light-intensity" => {
+                options.light_intensity = Some(expect_amount(args.next(), "--light-intensity"))
+            }
+            "--ambient" => options.ambient = Some(expect_amount(args.next(), "--ambient")),
+            "--move" => options
+                .object_moves
+                .push(expect_named_vec3(args.next(), "--move")),
             "-h" | "--help" => {
                 print!("{USAGE}");
                 exit(0);
@@ -123,6 +145,30 @@ fn expect_vec3(value: Option<String>, flag: &str) -> Vec3 {
         }
     }
     Vec3::new(components[0], components[1], components[2])
+}
+
+/// Parse a `name:x,y,z` pair, e.g. `--move sphere:0,1,-5`.
+/// Only the first colon separates them, so the numbers may be negative.
+fn expect_named_vec3(value: Option<String>, flag: &str) -> (String, Vec3) {
+    let bad = || fail(&format!("{flag} expects <name>:x,y,z, e.g. sphere:0,1,-5"));
+    let Some(text) = value else { bad() };
+    let Some((name, coordinates)) = text.split_once(':') else {
+        bad()
+    };
+    if name.is_empty() {
+        bad();
+    }
+    let position = expect_vec3(Some(coordinates.to_string()), flag);
+    (name.to_string(), position)
+}
+
+/// Parse a flag value that must be a number of zero or more, used for the
+/// light and ambient amounts. Both are meaningless as negatives.
+fn expect_amount(value: Option<String>, flag: &str) -> f64 {
+    match value.and_then(|text| text.parse().ok()) {
+        Some(amount) if amount >= 0.0 => amount,
+        _ => fail(&format!("{flag} expects a number of 0 or more")),
+    }
 }
 
 /// Parse an angle in degrees, strictly between 0 and 180.
@@ -281,7 +327,26 @@ fn clear_read_only(_path: &Path) {}
 
 fn render_to(scene_name: &str, options: &Options, path: Option<&str>) -> io::Result<()> {
     let aspect_ratio = options.width as f64 / options.height as f64;
-    let (scene, camera) = build_scene(scene_name, aspect_ratio);
+    let (mut scene, camera) = build_scene(scene_name, aspect_ratio);
+    // Let the CLI relight and rearrange the scene without touching its source,
+    // the same way the camera flags below move the point of view. Each of
+    // these is None or empty unless the flag was given.
+    if let Some(position) = options.light_position {
+        scene.set_light_position(position);
+    }
+    if let Some(intensity) = options.light_intensity {
+        scene.set_light_intensity(intensity);
+    }
+    if let Some(ambient) = options.ambient {
+        scene.ambient = ambient;
+    }
+    for (name, position) in &options.object_moves {
+        if !scene.move_object(name, *position) {
+            fail(&format!(
+                "--move: this scene has no object called '{name}'. The names are sphere, cube, cylinder and plane."
+            ));
+        }
+    }
     // Let the CLI move the point of view without touching the scene source.
     // With no camera flags every option is None and this is a no-op.
     let camera = camera.moved(

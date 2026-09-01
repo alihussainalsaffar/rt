@@ -111,6 +111,20 @@ To move an object, change its position vector — e.g. rendering the sphere at
 `(1, 1, 1)` instead of the origin is just `Vec3::new(1.0, 1.0, 1.0)` as its
 center.
 
+You do not have to edit the source to do that. `--move` takes the object's
+name and the position to put it at, and may be repeated:
+
+```console
+cargo run --release -- 3 --move sphere:1,1,-5 -o moved.ppm
+cargo run --release -- 3 --move sphere:2.2,0,-5 --move cylinder:-2.2,-1,-4.8 -o swapped.ppm
+```
+
+The names are `sphere`, `cube`, `cylinder` and `plane`. The position is the
+object's defining point: the centre of a sphere or a cube, the centre of the
+bottom disc of a cylinder, and any point lying on a plane. A size is *not*
+exposed this way, because it is fixed when the object is built — change a
+radius, a side length or a height in `src/scenes.rs`.
+
 ### Changing the brightness
 
 Brightness comes from two places:
@@ -133,6 +147,19 @@ way: it uses `ambient = 0.08` and a light intensity of `0.55`.
 > sample scenes use a single light so each object casts exactly one shadow.
 > To lift the shaded side of an object, raise `ambient` rather than adding a
 > fill light.
+
+Both numbers, and the position of the lamp, are also on the command line:
+
+```console
+cargo run --release -- 3 --light -6,2,-1.5 -o from_the_left.ppm
+cargo run --release -- 3 --light-intensity 0.4 -o dim.ppm
+cargo run --release -- 3 --ambient 0.0 -o black_shadows.ppm
+```
+
+`--light` moves every lamp in the scene, which is one lamp in all four sample
+scenes. A shadow always points directly away from the lamp, so moving the lamp
+left swings the shadows right; raising it shortens them.
+[`gallery.html`](../gallery.html) shows the whole range of this side by side.
 
 ### Changing the camera position and angle
 

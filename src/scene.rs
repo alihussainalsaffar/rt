@@ -36,6 +36,34 @@ impl Scene {
         self.lights.push(light);
     }
 
+    /// Put the object called `name` at `position`, so the command line can
+    /// rearrange a scene without the scene source being edited.
+    /// Returns false when the scene holds no object by that name.
+    pub fn move_object(&mut self, name: &str, position: crate::vec3::Vec3) -> bool {
+        for object in &mut self.objects {
+            if object.name() == name {
+                object.move_to(position);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Move every lamp in the scene to `position`. The sample scenes each
+    /// have exactly one, so this reads as "move the light".
+    pub fn set_light_position(&mut self, position: crate::vec3::Vec3) {
+        for light in &mut self.lights {
+            light.position = position;
+        }
+    }
+
+    /// Set the brightness of every lamp in the scene.
+    pub fn set_light_intensity(&mut self, intensity: f64) {
+        for light in &mut self.lights {
+            light.intensity = intensity;
+        }
+    }
+
     /// Closest intersection of `ray` with any object in the scene.
     ///
     /// Feeding the best distance found so far back in as the new upper bound

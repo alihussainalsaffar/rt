@@ -139,6 +139,31 @@ so the standard render stays fast.
 
 ---
 
+## 7b. Moving the light and the objects
+
+The lamp and the objects are flags too, so a whole set of lighting scenarios
+comes out of one build:
+
+```bash
+# light from the left, from above, and from the upper right
+cargo run --release -- 3 --light -6,2,-1.5 -o left.ppm
+cargo run --release -- 3 --light 0,8,-1.5  -o above.ppm
+cargo run --release -- 3 --light 6,7,-1.5  -o upper_right.ppm
+
+# dimmer lamp, and darker shadows
+cargo run --release -- 3 --light-intensity 0.4 -o dim.ppm
+cargo run --release -- 3 --ambient 0.0 -o hard_shadows.ppm
+
+# rearrange the objects; --move may be repeated
+cargo run --release -- 3 --move sphere:2.2,0,-5 --move cylinder:-2.2,-1,-4.8 -o swapped.ppm
+```
+
+The object names are `sphere`, `cube`, `cylinder` and `plane`. A shadow always
+points directly away from the lamp, so moving the lamp left swings the shadows
+right, and raising the lamp shortens them.
+
+---
+
 ## 8. Everything the CLI accepts
 
 ```
@@ -159,6 +184,11 @@ Options:
   --camera x,y,z    move the camera to this position
   --look-at x,y,z   aim the camera at this point
   --fov <degrees>   vertical field of view (default 60)
+  --light x,y,z     move the light to this position
+  --light-intensity <n>  lamp brightness (1.0 is the normal lamp)
+  --ambient <n>     base light on every surface, which sets shadow depth
+  --move <name>:x,y,z    move one object; name is sphere, cube, cylinder or
+                    plane. May be given more than once.
 ```
 
 Run `cargo run --release -- --help` to see it yourself.
@@ -226,12 +256,17 @@ Full details in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## 12. See every option side by side
 
-[`gallery.html`](gallery.html) is a single self-contained page with 61 renders
-grouped into ten comparisons: the four required scenes, eight camera positions,
-five fields of view, five resolutions, reflections on and off, six light
-positions, five light intensities, four ambient levels, ten object positions and
-ten object sizes. Each image carries the exact flag or the exact line of
-`src/scenes.rs` that produced it. Open it in any browser — no server needed.
+[`gallery.html`](gallery.html) is a single self-contained page with 97 renders
+grouped into fourteen comparisons: the four required scenes, eight camera
+positions, five fields of view, five resolutions, reflections on and off, six
+light positions, a nine-way light compass, a seven-step left-to-right light
+sweep, a five-step light rise, five light intensities, four ambient levels, ten
+object positions, a fifteen-cell grid of five light directions against three
+object arrangements, and ten object sizes.
+
+Every image but the last ten carries the exact command that produced it; the
+last ten change a size, which has no flag, so those carry the line of
+`src/scenes.rs` instead. Open it in any browser — no server needed.
 
 ---
 
@@ -249,7 +284,26 @@ If it still fails, the file is genuinely locked — usually because an image
 viewer still has it open. Close the viewer and run the command again. You do
 not need an administrator shell.
 
-**A separate one:** on a machine with Smart App Control or a WDAC policy,
-Windows can briefly block a freshly compiled `target/release/rt.exe` with
-*"An Application Control policy has blocked this file"*. It is the new binary
-being checked, not a bug — wait a second and run it again.
+**A separate one, and not something the program can fix:** on a machine with
+Smart App Control turned on, Windows sometimes refuses to start a freshly
+compiled `target/release/rt.exe` with *"An Application Control policy has
+blocked this file"* or a bare *Permission denied*. Smart App Control judges
+each unsigned binary on its own, and the verdict sticks to that exact build, so
+waiting does not help.
+
+Building again does. Rust does not produce a byte-identical executable twice,
+so the new build is judged fresh and normally runs:
+
+```bash
+touch src/main.rs && cargo build --release
+```
+
+Check whether the policy is on. In **PowerShell** (not Git Bash, which mangles
+the `/v` into a path):
+
+```powershell
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v VerifiedAndReputablePolicyState
+```
+
+`1` means it is enforcing. Leave it that way — it is a security setting, and on
+Windows 11 it cannot be switched back on once turned off without reinstalling.

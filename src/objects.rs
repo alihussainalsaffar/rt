@@ -47,6 +47,16 @@ pub trait Object: Sync {
     /// * `max_distance` - furthest hit to accept; the scene shrinks this to
     ///   the nearest hit found so far, and shadow rays stop at the lamp
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord>;
+
+    /// The name this object answers to on the command line, so `--move` can
+    /// pick it out of the scene: "sphere", "cube", "cylinder" or "plane".
+    fn name(&self) -> &'static str;
+
+    /// Put the object's defining point at `position`, keeping its size and
+    /// its material. That point is the centre for a sphere and a cube, the
+    /// centre of the bottom disc for a cylinder, and any point lying on the
+    /// surface for a plane.
+    fn move_to(&mut self, position: Vec3);
 }
 
 // ---------------------------------------------------------------------------
@@ -70,6 +80,14 @@ impl Sphere {
 }
 
 impl Object for Sphere {
+    fn name(&self) -> &'static str {
+        "sphere"
+    }
+
+    fn move_to(&mut self, position: Vec3) {
+        self.center = position;
+    }
+
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
         // Solve |o + t*d - c|^2 = r^2, a quadratic in t.
         let center_to_origin = ray.origin - self.center;
@@ -133,6 +151,14 @@ impl Plane {
 }
 
 impl Object for Plane {
+    fn name(&self) -> &'static str {
+        "plane"
+    }
+
+    fn move_to(&mut self, position: Vec3) {
+        self.point = position;
+    }
+
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
         // How much of the ray runs along the normal. A tolerance rather than
         // an equality test, because floating point rarely lands on exact zero.
@@ -183,6 +209,16 @@ impl Cube {
 }
 
 impl Object for Cube {
+    fn name(&self) -> &'static str {
+        "cube"
+    }
+
+    fn move_to(&mut self, position: Vec3) {
+        let half_extent = (self.max - self.min) * 0.5;
+        self.min = position - half_extent;
+        self.max = position + half_extent;
+    }
+
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
         // Slab method: intersect the ray with the three pairs of parallel
         // planes and keep the overlapping interval [entry, exit].
@@ -361,6 +397,14 @@ impl Cylinder {
 }
 
 impl Object for Cylinder {
+    fn name(&self) -> &'static str {
+        "cylinder"
+    }
+
+    fn move_to(&mut self, position: Vec3) {
+        self.base = position;
+    }
+
     fn hit(&self, ray: &Ray, min_distance: f64, max_distance: f64) -> Option<HitRecord> {
         // The only shape here made of more than one surface, so it is the only
         // one that has to pick a winner among several candidates.
