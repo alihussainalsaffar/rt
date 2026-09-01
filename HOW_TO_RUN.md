@@ -221,3 +221,35 @@ let camera = Camera::new(
 ```
 
 Full details in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
+
+---
+
+## 12. See every option side by side
+
+[`gallery.html`](gallery.html) is a single self-contained page with 61 renders
+grouped into ten comparisons: the four required scenes, eight camera positions,
+five fields of view, five resolutions, reflections on and off, six light
+positions, five light intensities, four ambient levels, ten object positions and
+ten object sizes. Each image carries the exact flag or the exact line of
+`src/scenes.rs` that produced it. Open it in any browser — no server needed.
+
+---
+
+## 13. If Windows says "Access is denied"
+
+`rt` writes the file for you, so the two usual causes are handled:
+
+| What you did | What happens now |
+|--------------|------------------|
+| `-o images` (a directory, not a file) | A message telling you to give `-o` a file name |
+| `-o out/render.ppm` where `out/` does not exist | The directory is created for you |
+| The target file has the Windows read-only attribute | The attribute is cleared and the write retried |
+
+If it still fails, the file is genuinely locked — usually because an image
+viewer still has it open. Close the viewer and run the command again. You do
+not need an administrator shell.
+
+**A separate one:** on a machine with Smart App Control or a WDAC policy,
+Windows can briefly block a freshly compiled `target/release/rt.exe` with
+*"An Application Control policy has blocked this file"*. It is the new binary
+being checked, not a bug — wait a second and run it again.

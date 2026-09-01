@@ -7,8 +7,9 @@ mod scenes;
 mod vec3;
 
 use std::env;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
+use std::path::Path;
 use std::process::exit;
 
 use camera::Camera;
@@ -191,6 +192,93 @@ fn render(
     Ok(())
 }
 
+/// Open `path` for writing, clearing the obstacles that make Windows answer
+/// with a bare "Access is denied. (os error 5)".
+///
+/// Three of them, none of which is really a permission problem:
+///
+/// * the path names a directory (`-o images`), and a directory cannot be
+///   opened as a file;
+/// * the parent directory does not exist yet (`-o out/render.ppm`);
+/// * the file exists and carries the Windows read-only attribute, which a
+///   previous copy or a checkout can set.
+///
+/// The first two get an explanation instead of the OS text. The third is
+/// cleared and the write retried, which is what running the shell as an
+/// administrator would otherwise be needed for. Anything left is a genuine
+/// permission problem and is reported with the path attached.
+fn create_output_file(path: &str) -> io::Result<File> {
+    let target = Path::new(path);
+
+    if target.is_dir() {
+        fail(&format!(
+            "'{path}' is a directory, not a file. Give -o a file name, for example -o {path}/render.ppm"
+        ));
+    }
+
+    // `parent` is None for a bare name like "out.ppm", and "" for a path that
+    // is already relative to here; neither needs creating.
+    if let Some(parent) = target.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            fs::create_dir_all(parent).map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!(
+                        "cannot create the directory '{}': {error}",
+                        parent.display()
+                    ),
+                )
+            })?;
+        }
+    }
+
+    match File::create(target) {
+        Ok(file) => Ok(file),
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            // Take the read-only attribute off and try once more. If the file
+            // is missing entirely, or the attribute was not the cause, the
+            // second attempt fails the same way and the error below reports it.
+            clear_read_only(target);
+            File::create(target).map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!(
+                        "cannot write '{path}': {error}. The file may be open in another program, or owned by another user."
+                    ),
+                )
+            })
+        }
+        Err(error) => Err(io::Error::new(
+            error.kind(),
+            format!("cannot write '{path}': {error}"),
+        )),
+    }
+}
+
+/// Best effort removal of the Windows read-only attribute. A failure here is
+/// not reported: the caller retries the write, and that retry produces the
+/// error that actually matters.
+#[cfg(windows)]
+fn clear_read_only(path: &Path) {
+    if let Ok(metadata) = fs::metadata(path) {
+        let mut permissions = metadata.permissions();
+        if permissions.readonly() {
+            // Windows only clears one attribute bit here. The lint fires
+            // because the same call would make the file world writable on
+            // Unix, which is why the Unix version below does nothing at all.
+            #[allow(clippy::permissions_set_readonly_false)]
+            permissions.set_readonly(false);
+            let _ = fs::set_permissions(path, permissions);
+        }
+    }
+}
+
+/// Everywhere else there is no read-only attribute to clear: a refused write
+/// is a real permission problem, and widening the file mode behind the user's
+/// back would be the wrong answer to it.
+#[cfg(not(windows))]
+fn clear_read_only(_path: &Path) {}
+
 fn render_to(scene_name: &str, options: &Options, path: Option<&str>) -> io::Result<()> {
     let aspect_ratio = options.width as f64 / options.height as f64;
     let (scene, camera) = build_scene(scene_name, aspect_ratio);
@@ -204,7 +292,7 @@ fn render_to(scene_name: &str, options: &Options, path: Option<&str>) -> io::Res
     );
     match path {
         Some(path) => {
-            let file = File::create(path)?;
+            let file = create_output_file(path)?;
             // Without buffering every writeln! would be its own system call,
             // 480,000 of them for a default-sized image.
             let mut writer = BufWriter::new(file);
